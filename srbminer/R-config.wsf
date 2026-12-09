@@ -1,0 +1,109 @@
+<?xml version="1.0"?>
+<job>
+<script language="JScript" src="vendor/json3.js"/>
+<script language="JScript" src="R-io.js"/>
+<script language="JScript"><![CDATA[
+// R-config: translate a RigeOS flight into SRBMiner-MULTI arguments.
+// Extra arguments are always forwarded verbatim; if an extra argument explicitly
+// supplies a core flag (algorithm, pool, tls, wallet, worker, password, gpu-id),
+// this script avoids emitting a duplicate so future miner flags and dual-mining keep working.
+var request = readRequest();
+var flight = request.flight || {};
+var extra = flight.extra_args || [];
+
+function hasFlag(list, names) {
+    for (var i = 0; i < list.length; i++) {
+        var token = String(list[i] || "");
+        for (var j = 0; j < names.length; j++) {
+            var n = names[j];
+            if (token === n || token.indexOf(n + "=") === 0) return true;
+        }
+    }
+    return false;
+}
+
+function splitPool(raw, defaultTls) {
+    var s = String(raw || "").replace(/^\s+|\s+$/g, "");
+    if (!s) return null;
+    var m = /^([a-zA-Z][a-zA-Z0-9+.\-]*):\/\/(.*)$/.exec(s);
+    if (m) {
+        var scheme = m[1].toLowerCase();
+        var hostPort = m[2];
+        if (scheme === "stratum+ssl" || scheme === "stratum+tls" || scheme === "ssl" || scheme === "tls") {
+            return {endpoint: hostPort, tls: true};
+        }
+        if (scheme === "stratum+tcp" || scheme === "tcp" || scheme === "stratum") {
+            return {endpoint: hostPort, tls: false};
+        }
+        return {endpoint: s, tls: !!defaultTls};
+    }
+    return {endpoint: s, tls: !!defaultTls};
+}
+
+var args = [];
+var backends = flight.backends || {};
+var wantCpu = (backends.cpu === true);
+var wantGpu = (backends.cuda === true || backends.opencl === true);
+var cpuOnly = (wantCpu && !wantGpu);
+
+var hasAlgoFlag = hasFlag(extra, ["-a", "--algorithm", "-ag", "--algorithm-gpu", "-ac", "--algorithm-cpu"]);
+if (!hasAlgoFlag && flight.algorithm) {
+    if (cpuOnly) {
+        args.push("--algorithm-cpu", String(flight.algorithm));
+    } else if (wantCpu && wantGpu) {
+        args.push("--algorithm", String(flight.algorithm));
+    } else {
+        args.push("--algorithm-gpu", String(flight.algorithm));
+    }
+}
+
+if (!hasFlag(extra, ["-o", "--pool"])) {
+    var rawPools = flight.pools || [];
+    var endpoints = [];
+    var tlsFlags = [];
+    var anyTls = false;
+    var defaultTls = (flight.pool_tls === true);
+    for (var i = 0; i < rawPools.length; i++) {
+        var parsed = splitPool(rawPools[i], defaultTls);
+        if (!parsed || !parsed.endpoint) continue;
+        endpoints.push(parsed.endpoint);
+        tlsFlags.push(parsed.tls ? "true" : "false");
+        if (parsed.tls) anyTls = true;
+    }
+    if (endpoints.length > 0) {
+        args.push("--pool", endpoints.join(","));
+        if (anyTls && !hasFlag(extra, ["--tls"])) {
+            args.push("--tls", tlsFlags.join(","));
+        }
+    }
+}
+
+var login = String(flight.login || "");
+if (!hasFlag(extra, ["-u", "--wallet"]) && login) {
+    args.push("--wallet", login);
+}
+
+var hasEmbeddedWorker = (login.indexOf(".") >= 0 || login.indexOf("/") >= 0);
+if (!hasFlag(extra, ["--worker"]) && flight.worker && !hasEmbeddedWorker) {
+    args.push("--worker", String(flight.worker));
+}
+
+if (!hasFlag(extra, ["-p", "--password"]) && flight.password !== undefined && flight.password !== null && String(flight.password) !== "") {
+    args.push("--password", String(flight.password));
+}
+
+if (!cpuOnly && !hasFlag(extra, ["--gpu-id"]) && flight.devices && flight.devices !== "all") {
+    args.push("--gpu-id", String(flight.devices));
+}
+
+for (var e = 0; e < extra.length; e++) {
+    args.push(String(extra[e]));
+}
+
+reply({
+    args: args,
+    algorithm: String(flight.algorithm || ""),
+    cpu_only: cpuOnly
+});
+]]></script>
+</job>

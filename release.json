@@ -1,0 +1,35 @@
+{
+  "miner": "SRBMiner-Multi",
+  "version": "3.9.3",
+  "repo": "getrigeos/SRBMiner-Multi-rigeos-win-release",
+  "coins": [
+    "PEARL",
+    "PRL",
+    "NEB",
+    "QUAN",
+    "QTC",
+    "NOID",
+    "XMR",
+    "ERG",
+    "RVN",
+    "XEL",
+    "ZANO",
+    "EPIC",
+    "IRON",
+    "VRSC",
+    "CSD",
+    "QBC",
+    "DCR"
+  ],
+  "upstream": {
+    "repo": "doktor83/SRBMiner-Multi",
+    "tag": "3.9.3",
+    "url": "https://github.com/doktor83/SRBMiner-Multi/releases/download/3.9.3/SRBMiner-Multi-3-9-3-win64.zip",
+    "sha256": "68096f2175bcf3b81b7d27cd1b4a3a2df73822673476dd3b554ff5f961aece49",
+    "exe": "SRBMiner-Multi-3-9-3/SRBMiner-MULTI.exe",
+    "includes": [
+      "SRBMiner-Multi-3-9-3/WinRing0x64.sys",
+      "SRBMiner-Multi-3-9-3/ReadMe.txt"
+    ]
+  }
+}

@@ -1,0 +1,126 @@
+<?xml version="1.0"?>
+<job>
+<script language="JScript" src="vendor/json3.js"/>
+<script language="JScript" src="R-io.js"/>
+<script language="JScript"><![CDATA[
+// R-stats: read live hashrate and shares from SRBMiner-MULTI's local HTTP API.
+// Never reports temperatures or fans (RigeOS Win Client reads its own sensors).
+var request = readRequest();
+var state = request.state || {};
+var api = request.api || {};
+
+function isRate(v) {
+    return typeof v === "number" && isFinite(v) && v >= 0;
+}
+
+function isCount(v) {
+    return typeof v === "number" && isFinite(v) && v >= 0 && Math.floor(v) === v;
+}
+
+function isArray(v) {
+    return Object.prototype.toString.call(v) === "[object Array]";
+}
+
+function parseBusNumber(v) {
+    if (isCount(v)) return v;
+    if (typeof v === "string") {
+        var m = /^(?:[0-9a-fA-F]{4}:)?([0-9a-fA-F]{1,2}):[0-9a-fA-F]{2}\.[0-9a-fA-F]$/.exec(v);
+        if (m) return parseInt(m[1], 16);
+        if (/^\d+$/.test(v)) return parseInt(v, 10);
+    }
+    return null;
+}
+
+function readApiStats() {
+    if (!api.host || !api.port) return {};
+
+    var http = new ActiveXObject("WinHttp.WinHttpRequest.5.1");
+    http.Open("GET", "http://" + api.host + ":" + api.port + "/", false);
+    http.SetProxy(1);
+    http.Option(6) = false;
+    http.SetTimeouts(500, 500, 500, 1500);
+    http.Send();
+    if (http.Status !== 200) return {};
+
+    var data = JSON.parse(http.ResponseText);
+    if (!data || typeof data !== "object") return {};
+
+    var algos = isArray(data.algorithms) ? data.algorithms : [];
+    var algo0 = algos.length > 0 && algos[0] && typeof algos[0] === "object" ? algos[0] : null;
+    if (!algo0) return {};
+
+    var stats = {};
+    var hr = algo0.hashrate || {};
+    var totalHs = null;
+    if (isRate(hr.now) && hr.now > 0) {
+        totalHs = hr.now;
+    } else if (isRate(hr["1min"]) && hr["1min"] > 0) {
+        totalHs = hr["1min"];
+    } else if (isRate(hr.now)) {
+        totalHs = hr.now;
+    } else {
+        var gpuTotal = hr.gpu && isRate(hr.gpu.total) ? hr.gpu.total : null;
+        var cpuTotal = hr.cpu && isRate(hr.cpu.total) ? hr.cpu.total : null;
+        if (gpuTotal !== null || cpuTotal !== null) {
+            totalHs = (gpuTotal || 0) + (cpuTotal || 0);
+        }
+    }
+    if (totalHs !== null) {
+        stats.total_hashrate_khs = totalHs / 1000;
+    }
+
+    var shares = algo0.shares || {};
+    if (isCount(shares.accepted)) stats.accepted_shares = shares.accepted;
+    if (isCount(shares.rejected)) stats.rejected_shares = shares.rejected;
+    if (isCount(shares.invalid)) stats.invalid_shares = shares.invalid;
+    if (isCount(shares.stale)) stats.stale_shares = shares.stale;
+
+    var pool = algo0.pool || {};
+    if (typeof pool.connected === "boolean") {
+        stats.pool_connected = pool.connected;
+    } else if (typeof pool.pool === "string" && pool.pool.length > 0) {
+        if (isRate(pool.time_connected) && pool.time_connected > 0) stats.pool_connected = true;
+        else if (totalHs !== null && totalHs > 0) stats.pool_connected = true;
+    }
+
+    if (typeof data.miner_version === "string" && data.miner_version.length > 0) {
+        stats.version = data.miner_version;
+    }
+    if (typeof algo0.name === "string" && algo0.name.length > 0) {
+        stats.algorithm = algo0.name;
+    } else if (state.algorithm) {
+        stats.algorithm = state.algorithm;
+    }
+
+    var gpuDevs = isArray(data.gpu_devices) ? data.gpu_devices : [];
+    var gpuRates = (hr.gpu && typeof hr.gpu === "object") ? hr.gpu : {};
+    if (gpuDevs.length > 0) {
+        var devices = [];
+        for (var i = 0; i < gpuDevs.length; i++) {
+            var g = gpuDevs[i];
+            if (!g || typeof g !== "object") continue;
+            var gid = isCount(g.id) ? g.id : i;
+            var dev = {index: gid};
+            var busNum = parseBusNumber(g.bus_id);
+            if (busNum !== null) dev.bus_number = busNum;
+            var gRate = gpuRates["gpu" + gid];
+            if (isRate(gRate)) dev.hashrate_khs = gRate / 1000;
+            devices.push(dev);
+        }
+        if (devices.length > 0) stats.devices = devices;
+    } else if (state.cpu_only === true || (hr.cpu && isRate(hr.cpu.total) && hr.cpu.total > 0)) {
+        stats.cpu_only = true;
+    }
+
+    return stats;
+}
+
+var result = {};
+try {
+    result = readApiStats();
+} catch (e) {
+    result = {};
+}
+reply(result);
+]]></script>
+</job>

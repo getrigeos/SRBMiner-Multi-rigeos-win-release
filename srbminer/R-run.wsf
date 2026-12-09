@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<job>
+<script language="JScript" src="vendor/json3.js"/>
+<script language="JScript" src="R-io.js"/>
+<script language="JScript"><![CDATA[
+// R-run: enable SRBMiner-MULTI's local HTTP API on the per-run port.
+var request = readRequest();
+var state = request.state || {};
+var api = request.api || {};
+var args = (state.args || []).slice(0);
+
+if (api.port) {
+    args.push("--api-enable", "--api-port", String(api.port));
+}
+
+reply({args: args});
+]]></script>
+</job>
