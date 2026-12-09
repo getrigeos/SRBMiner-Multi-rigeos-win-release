@@ -9,6 +9,7 @@ Official RigeOS Windows R-scripts wrapper repository for [SRBMiner-Multi](https:
 - **TLS & multi-pool handling**: Automatically translates `stratum+ssl://` / `stratum+tcp://` URLs into SRBMiner's `--pool` and `--tls` options, while keeping raw `host:port` endpoints working as-is.
 - **Extra arguments**: All flight sheet extra arguments (`extra_args` / `user_config`) are forwarded verbatim (except overclock/fan/API flags managed by RigeOS Win Client), so new miner parameters and dual-mining options work without modifying the wrapper.
 - **Supported coins**: `PEARL` (`PRL`), `NEB`, `QUAN` (`QTC`), `NOID`, `XMR`, `ERG`, `RVN`, `XEL`, `ZANO`, `EPIC`, `IRON`, `VRSC`, `CSD`, `QBC`, `DCR`.
+- **Pool recommendation (InnovLab / failover)**: Always configure multiple failover hostnames in `pool_urls` with `stratum+ssl://`. For InnovLab Pool (`innovlab.cc`), separate **HK** and **EU** flight sheets and place **low-latency `fast-*` endpoints first, DDoS-protected endpoints after**. See ready-made sheets in [rigeos-win-flysheet](https://github.com/getrigeos/rigeos-win-client/tree/main/rigeos-win-flysheet).
 
 ## Build & Verify
 
@@ -58,4 +59,5 @@ python3 pack.py --sdk ../rigeos-win-miner-sdk --output dist
 - **自动处理 SSL 与多池**：飞行表里填写的 `stratum+ssl://` / `stratum+tcp://` / 裸 `host:port` 会自动转换为 SRBMiner 的 `--pool` 与 `--tls` 参数。
 - **完整附加参数透传**：飞行表中的附加参数（`extra_args` / `user_config`）均原样透传给矿工，仅拦截由客户端统一托管的超频、风扇与本地 API 端口参数；后续矿工升级时，用户通常只需更新飞行表中的下载链接与版本号即可继续使用。
 - **支持币种**：`PEARL`（`PRL`）、`NEB`、`QUAN`（`QTC`）、`NOID` 及多种主流 GPU/CPU 算法。
+- **矿池推荐规范**：建议在 `pool_urls` 中配置多个域名作为故障切换备用并优先使用 `stratum+ssl://`；若使用 InnovLab 矿池，请按 **HK / EU 分区域**建表，且有 `fast-*` 节点的币种保持 **`fast` 节点在前、高防节点在后**。现成飞行表见 [rigeos-win-flysheet](https://github.com/getrigeos/rigeos-win-client/tree/main/rigeos-win-flysheet)。
 - **需配合 [RigeOS Win Client](https://github.com/getrigeos/rigeos-win-client/releases) 使用。**
