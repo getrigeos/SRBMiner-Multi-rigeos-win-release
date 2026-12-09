@@ -51,19 +51,20 @@ function readApiStats() {
 
     var stats = {};
     var hr = algo0.hashrate || {};
+    var gpuTotal = (hr.gpu && isRate(hr.gpu.total)) ? hr.gpu.total : null;
+    var cpuTotal = (hr.cpu && isRate(hr.cpu.total)) ? hr.cpu.total : null;
+    var sumTotal = (gpuTotal !== null || cpuTotal !== null) ? ((gpuTotal || 0) + (cpuTotal || 0)) : null;
     var totalHs = null;
     if (isRate(hr.now) && hr.now > 0) {
         totalHs = hr.now;
+    } else if (sumTotal !== null && sumTotal > 0) {
+        totalHs = sumTotal;
     } else if (isRate(hr["1min"]) && hr["1min"] > 0) {
         totalHs = hr["1min"];
     } else if (isRate(hr.now)) {
         totalHs = hr.now;
-    } else {
-        var gpuTotal = hr.gpu && isRate(hr.gpu.total) ? hr.gpu.total : null;
-        var cpuTotal = hr.cpu && isRate(hr.cpu.total) ? hr.cpu.total : null;
-        if (gpuTotal !== null || cpuTotal !== null) {
-            totalHs = (gpuTotal || 0) + (cpuTotal || 0);
-        }
+    } else if (sumTotal !== null) {
+        totalHs = sumTotal;
     }
     if (totalHs !== null) {
         stats.total_hashrate_khs = totalHs / 1000;
@@ -79,8 +80,14 @@ function readApiStats() {
     if (typeof pool.connected === "boolean") {
         stats.pool_connected = pool.connected;
     } else if (typeof pool.pool === "string" && pool.pool.length > 0) {
-        if (isRate(pool.time_connected) && pool.time_connected > 0) stats.pool_connected = true;
-        else if (totalHs !== null && totalHs > 0) stats.pool_connected = true;
+        var connectedTime = typeof pool.time_connected === "string" ? parseFloat(pool.time_connected) : pool.time_connected;
+        if ((isRate(pool.uptime) && pool.uptime > 0) || (isRate(connectedTime) && connectedTime > 0) || (isRate(pool.last_job_received) && pool.last_job_received > 0)) {
+            stats.pool_connected = true;
+        } else if (totalHs !== null && totalHs > 0) {
+            stats.pool_connected = true;
+        } else {
+            stats.pool_connected = false;
+        }
     }
 
     if (typeof data.miner_version === "string" && data.miner_version.length > 0) {
@@ -94,17 +101,25 @@ function readApiStats() {
 
     var gpuDevs = isArray(data.gpu_devices) ? data.gpu_devices : [];
     var gpuRates = (hr.gpu && typeof hr.gpu === "object") ? hr.gpu : {};
+    var gpuAcc = (algo0.gpu_accepted_shares && typeof algo0.gpu_accepted_shares === "object") ? algo0.gpu_accepted_shares : {};
+    var gpuRej = (algo0.gpu_rejected_shares && typeof algo0.gpu_rejected_shares === "object") ? algo0.gpu_rejected_shares : {};
     if (gpuDevs.length > 0) {
         var devices = [];
         for (var i = 0; i < gpuDevs.length; i++) {
             var g = gpuDevs[i];
             if (!g || typeof g !== "object") continue;
             var gid = isCount(g.id) ? g.id : i;
+            var key = (typeof g.device === "string" && g.device.length > 0) ? g.device : ("gpu" + gid);
             var dev = {index: gid};
+            if (typeof g.topology_id === "string" && g.topology_id.length > 0) {
+                dev.pci_bus_id = g.topology_id;
+            }
             var busNum = parseBusNumber(g.bus_id);
             if (busNum !== null) dev.bus_number = busNum;
-            var gRate = gpuRates["gpu" + gid];
+            var gRate = gpuRates[key];
             if (isRate(gRate)) dev.hashrate_khs = gRate / 1000;
+            if (isCount(gpuAcc[key])) dev.accepted_shares = gpuAcc[key];
+            if (isCount(gpuRej[key])) dev.rejected_shares = gpuRej[key];
             devices.push(dev);
         }
         if (devices.length > 0) stats.devices = devices;
