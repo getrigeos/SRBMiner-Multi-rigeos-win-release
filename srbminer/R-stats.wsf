@@ -80,8 +80,9 @@ function readApiStats() {
     if (typeof pool.connected === "boolean") {
         stats.pool_connected = pool.connected;
     } else if (typeof pool.pool === "string" && pool.pool.length > 0) {
-        var connectedTime = typeof pool.time_connected === "string" ? parseFloat(pool.time_connected) : pool.time_connected;
-        if ((isRate(pool.uptime) && pool.uptime > 0) || (isRate(connectedTime) && connectedTime > 0) || (isRate(pool.last_job_received) && pool.last_job_received > 0)) {
+        var hasConnTime = (typeof pool.time_connected === "string" && pool.time_connected !== "0" && pool.time_connected.length > 0)
+            || (isRate(pool.time_connected) && pool.time_connected > 0);
+        if ((isRate(pool.uptime) && pool.uptime > 0) || hasConnTime || (isRate(pool.last_job_received) && pool.last_job_received > 0)) {
             stats.pool_connected = true;
         } else if (totalHs !== null && totalHs > 0) {
             stats.pool_connected = true;
