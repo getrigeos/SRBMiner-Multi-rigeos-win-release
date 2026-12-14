@@ -40,9 +40,41 @@
   "tls": false,
   "wire_login": "wallet",
   "failover": "native",
+  "reserved_args": {
+    "client": [
+      "--api-enable",
+      "--api-port",
+      "--background"
+    ],
+    "exec": [
+      "--a0-oc-script",
+      "--a1-oc-script"
+    ],
+    "overclock": [
+      "--gpu-cclock",
+      "--gpu-mclock",
+      "--gpu-coffset",
+      "--gpu-moffset",
+      "--gpu-vddc-offset",
+      "--gpu-plimit",
+      "--gpu-fan",
+      "--gpu-power-tuner",
+      "--oc-*",
+      "--shutdown-temperature"
+    ],
+    "info": [
+      "--setup",
+      "--help",
+      "--list-algorithms",
+      "--list-devices"
+    ]
+  },
   "reserved_prefixes": [
     "--api-enable",
     "--api-port",
+    "--background",
+    "--a0-oc-script",
+    "--a1-oc-script",
     "--gpu-cclock",
     "--gpu-mclock",
     "--gpu-coffset",
@@ -52,13 +84,41 @@
     "--gpu-fan",
     "--gpu-power-tuner",
     "--oc-",
-    "--a0-oc-script",
-    "--a1-oc-script",
     "--shutdown-temperature",
-    "--background",
     "--setup",
     "--help",
     "--list-algorithms",
     "--list-devices"
-  ]
+  ],
+  "business_args": {
+    "algorithm": [
+      "-a",
+      "--algorithm",
+      "-ag",
+      "--algorithm-gpu",
+      "-ac",
+      "--algorithm-cpu"
+    ],
+    "pools": [
+      "-o",
+      "--pool"
+    ],
+    "tls": [
+      "--tls"
+    ],
+    "login": [
+      "-u",
+      "--wallet"
+    ],
+    "worker": [
+      "--worker"
+    ],
+    "password": [
+      "-p",
+      "--password"
+    ],
+    "devices": [
+      "--gpu-id"
+    ]
+  }
 }
